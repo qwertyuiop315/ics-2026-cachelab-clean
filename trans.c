@@ -1,37 +1,104 @@
-/*
- * trans.c - Matrix transpose B = A^T
- *
- * Each transpose function must have a prototype of the form:
- * void trans(int M, int N, int A[N][M], int B[M][N]);
- *
- * A transpose function is evaluated by counting the number of misses
- * on a 1KB direct mapped cache with a block size of 32 bytes.
- */
 #include <stdio.h>
 #include "cachelab.h"
 
 int is_transpose(int M, int N, int A[N][M], int B[M][N]);
 
-/*
- * transpose_submit - This is the solution transpose function that you
- *     will be graded on for Part B of the assignment. Do not change
- *     the description string "Transpose submission", as the driver
- *     searches for that string to identify the transpose function to
- *     be graded.
- */
 char transpose_submit_desc[] = "Transpose submission";
 void transpose_submit(int M, int N, int A[N][M], int B[M][N])
 {
+    int block_row, block_col, row, col;
+    int a0, a1, a2, a3, a4, a5, a6, a7;
+
+    if (M == 32 && N == 32) {
+        for (block_row = 0; block_row < N; block_row += 8) {
+            for (block_col = 0; block_col < M; block_col += 8) {
+                for (row = block_row; row < block_row + 8; row++) {
+                    a0 = A[row][block_col];
+                    a1 = A[row][block_col + 1];
+                    a2 = A[row][block_col + 2];
+                    a3 = A[row][block_col + 3];
+                    a4 = A[row][block_col + 4];
+                    a5 = A[row][block_col + 5];
+                    a6 = A[row][block_col + 6];
+                    a7 = A[row][block_col + 7];
+                    B[block_col][row] = a0;
+                    B[block_col + 1][row] = a1;
+                    B[block_col + 2][row] = a2;
+                    B[block_col + 3][row] = a3;
+                    B[block_col + 4][row] = a4;
+                    B[block_col + 5][row] = a5;
+                    B[block_col + 6][row] = a6;
+                    B[block_col + 7][row] = a7;
+                }
+            }
+        }
+    } else if (M == 64 && N == 64) {
+        for (block_row = 0; block_row < N; block_row += 8) {
+            for (block_col = 0; block_col < M; block_col += 8) {
+                for (row = block_row; row < block_row + 4; row++) {
+                    a0 = A[row][block_col];
+                    a1 = A[row][block_col + 1];
+                    a2 = A[row][block_col + 2];
+                    a3 = A[row][block_col + 3];
+                    a4 = A[row][block_col + 4];
+                    a5 = A[row][block_col + 5];
+                    a6 = A[row][block_col + 6];
+                    a7 = A[row][block_col + 7];
+                    B[block_col][row] = a0;
+                    B[block_col + 1][row] = a1;
+                    B[block_col + 2][row] = a2;
+                    B[block_col + 3][row] = a3;
+                    B[block_col][row + 4] = a4;
+                    B[block_col + 1][row + 4] = a5;
+                    B[block_col + 2][row + 4] = a6;
+                    B[block_col + 3][row + 4] = a7;
+                }
+
+                for (col = block_col; col < block_col + 4; col++) {
+                    a0 = B[col][block_row + 4];
+                    a1 = B[col][block_row + 5];
+                    a2 = B[col][block_row + 6];
+                    a3 = B[col][block_row + 7];
+                    a4 = A[block_row + 4][col];
+                    a5 = A[block_row + 5][col];
+                    a6 = A[block_row + 6][col];
+                    a7 = A[block_row + 7][col];
+                    B[col][block_row + 4] = a4;
+                    B[col][block_row + 5] = a5;
+                    B[col][block_row + 6] = a6;
+                    B[col][block_row + 7] = a7;
+                    B[col + 4][block_row] = a0;
+                    B[col + 4][block_row + 1] = a1;
+                    B[col + 4][block_row + 2] = a2;
+                    B[col + 4][block_row + 3] = a3;
+                }
+
+                for (row = block_row + 4; row < block_row + 8; row++) {
+                    a0 = A[row][block_col + 4];
+                    a1 = A[row][block_col + 5];
+                    a2 = A[row][block_col + 6];
+                    a3 = A[row][block_col + 7];
+                    B[block_col + 4][row] = a0;
+                    B[block_col + 5][row] = a1;
+                    B[block_col + 6][row] = a2;
+                    B[block_col + 7][row] = a3;
+                }
+            }
+        }
+    } else {
+        for (block_row = 0; block_row < N; block_row += 17) {
+            for (block_col = 0; block_col < M; block_col += 17) {
+                for (row = block_row; row < N && row < block_row + 17; row++) {
+                    for (col = block_col; col < M && col < block_col + 17; col++) {
+                        a0 = A[row][col];
+                        B[col][row] = a0;
+                    }
+                }
+            }
+        }
+    }
 }
 
-/*
- * You can define additional transpose functions below. We've defined
- * a simple one below to help you get started.
- */
-
-/*
- * trans - A simple baseline transpose function, not optimized for the cache.
- */
 char trans_desc[] = "Simple row-wise scan transpose";
 void trans(int M, int N, int A[N][M], int B[M][N])
 {
@@ -46,28 +113,14 @@ void trans(int M, int N, int A[N][M], int B[M][N])
 
 }
 
-/*
- * registerFunctions - This function registers your transpose
- *     functions with the driver.  At runtime, the driver will
- *     evaluate each of the registered functions and summarize their
- *     performance. This is a handy way to experiment with different
- *     transpose strategies.
- */
 void registerFunctions()
 {
-    /* Register your solution function */
     registerTransFunction(transpose_submit, transpose_submit_desc);
 
-    /* Register any additional transpose functions */
     registerTransFunction(trans, trans_desc);
 
 }
 
-/*
- * is_transpose - This helper function checks if B is the transpose of
- *     A. You can check the correctness of your transpose by calling
- *     it before returning from the transpose function.
- */
 int is_transpose(int M, int N, int A[N][M], int B[M][N])
 {
     int i, j;
@@ -81,4 +134,3 @@ int is_transpose(int M, int N, int A[N][M], int B[M][N])
     }
     return 1;
 }
-
